@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>年度回顧</title>
+<link rel="stylesheet" href="fonts/serif900.css">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden;
+           font-family: "Microsoft JhengHei", "微軟正黑體", "WenQuanYi Zen Hei", sans-serif; }
+
+  /* 限動式進度條 */
+  #bars { position: absolute; top: 70px; left: 48px; right: 48px; display: flex; gap: 10px; z-index: 5; }
+  .bar { flex: 1; height: 10px; border-radius: 6px; background: rgba(var(--fg), .30); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0%; background: rgb(var(--fg)); border-radius: 6px; }
+
+  .abs { position: absolute; left: 0; right: 0; text-align: center; color: rgb(var(--fg)); }
+  #label { top: 200px; font-size: 52px; font-weight: 700; letter-spacing: 8px; }
+  #big { top: 290px; font-family: "Noto Serif TC", "Liberation Serif", serif; font-weight: 900;
+         line-height: 1.05; white-space: nowrap; padding: 0 40px; }
+  #sub { top: 1320px; font-size: 54px; font-weight: 700; line-height: 1.5; padding: 0 70px; }
+  #btnwrap { top: 1580px; }
+  #btn { display: inline-block; padding: 38px 96px; border-radius: 999px; font-size: 56px; font-weight: 900;
+         background: rgb(var(--fg)); color: rgb(var(--bg)); }
+
+  #shapewrap { position: absolute; left: 0; right: 0; top: 640px; height: 640px; display: flex;
+               align-items: center; justify-content: center; }
+  #shape { width: 520px; height: 520px; }
+  #shape * { fill: var(--shape); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bars"></div>
+  <div id="label" class="abs"></div>
+  <div id="big" class="abs"></div>
+  <div id="shapewrap"><svg id="shape" viewBox="-100 -100 200 200"></svg></div>
+  <div id="sub" class="abs"></div>
+  <div id="btnwrap" class="abs"><span id="btn"></span></div>
+</div>
+
+<script>
+/* ===== 內容：改這裡就能換成你的真實資料 ===== */
+const SLIDE_SEC = 4.5;
+const SLIDES = [
+  { bg:"#FF2E63", fg:"255,255,255", shape:"circle",
+    label:"2026 年度回顧", big:"2026", size:300,
+    sub:"我把你這一年翻完了。<br>先說，有點長。", btn:"開始挨罵" },
+
+  { bg:"#2B3BFF", fg:"255,255,255", shape:"triangle",
+    label:"你今年一共做了", big:"1,284", count:1284, unit:"", size:290,
+    sub:"平均一天 3.5 件。<br>其中一件是問我午餐吃什麼。", btn:"我很忙的" },
+
+  { bg:"#FFD400", fg:"20,20,20", shape:"square", dark:true,
+    label:"你最常做的事", big:"改文案", size:250,
+    sub:"整整 312 次。第 9 版跟第 1 版<br>只差一個逗號，你選了第 1 版。", btn:"我有在進步" },
+
+  { bg:"#FF6B1A", fg:"255,255,255", shape:"hexagon",
+    label:"你的年度色", big:"焦橘", size:300,
+    sub:"介於「我很有活力」<br>和「我快燒起來了」之間。", btn:"別戳破" },
+
+  { bg:"#00B86B", fg:"255,255,255", shape:"ring",
+    label:"你的工作年齡", big:"47 歲", count:47, unit:" 歲", size:290,
+    sub:"身分證寫 29。熬夜加開會，<br>替你多催熟了 18 年。", btn:"我還年輕" },
+
+  { bg:"#8A2BFF", fg:"255,255,255", shape:"diamond",
+    label:"你最常對我說", big:"「再改一下」", size:170,
+    sub:"出現 506 次。<br>我不是 AI，我是你的橡皮擦。", btn:"就一下" },
+
+  { bg:"#3A1CFF", fg:"255,255,255", shape:"crescent",
+    label:"你最晚傳訊息給我", big:"02:47", size:300,
+    sub:"你說「最後一個小地方」。<br>那晚一共有 9 個小地方。", btn:"晚安？" },
+
+  { bg:"#00C2E0", fg:"12,28,40", shape:"star", dark:true,
+    label:"你的 AI 人格", big:"挑剔導演", size:230,
+    sub:"從不說「好」，只說「感覺不對」。<br>我猜了 14 次，猜不中。", btn:"導演好" },
+
+  { bg:"#FF3D9A", fg:"255,255,255", shape:"heart",
+    label:"你對我說了", big:"88 次謝謝", count:88, unit:" 次謝謝", size:220,
+    sub:"很有禮貌，我收下了。<br>但沒人替我放過一天假。", btn:"不客氣" },
+
+  { bg:"#D8FF00", fg:"20,20,20", shape:"burst", dark:true,
+    label:"2027 預言", big:"最後一版", size:250,
+    sub:"明年你會說「最後一版」37 次，<br>我們都知道那不會是最後一版。", btn:"收下預言" },
+];
+
+/* ===== 幾何圖形 ===== */
+const poly = (n, r, rot=-90) => Array.from({length:n}, (_,i) => {
+  const a = (rot + i*360/n) * Math.PI/180; return (r*Math.cos(a)).toFixed(2)+","+(r*Math.sin(a)).toFixed(2); }).join(" ");
+const star = () => Array.from({length:10}, (_,i) => { const r = i%2 ? 36 : 90, a = (-90+i*36)*Math.PI/180;
+  return (r*Math.cos(a)).toFixed(2)+","+(r*Math.sin(a)).toFixed(2); }).join(" ");
+const burst = () => Array.from({length:24}, (_,i) => { const r = i%2 ? 58 : 92, a = (-90+i*15)*Math.PI/180;
+  return (r*Math.cos(a)).toFixed(2)+","+(r*Math.sin(a)).toFixed(2); }).join(" ");
+const SHAPES = {
+  circle:   '<circle r="82"/>',
+  triangle: '<polygon points="'+poly(3, 98)+'"/>',
+  square:   '<rect x="-68" y="-68" width="136" height="136" rx="10"/>',
+  hexagon:  '<polygon points="'+poly(6, 90, 0)+'"/>',
+  ring:     '<circle r="76" fill="none" style="fill:none;stroke:var(--shape);stroke-width:26"/>',
+  diamond:  '<polygon points="'+poly(4, 96)+'"/>',
+  crescent: '<path d="M30,-84 A86,86 0 1 0 30,84 A66,66 0 1 1 30,-84 Z"/>',
+  star:     '<polygon points="'+star()+'"/>',
+  heart:    '<path d="M0,78 C-110,0 -70,-80 0,-34 C70,-80 110,0 0,78 Z"/>',
+  burst:    '<polygon points="'+burst()+'"/>',
+};
+
+/* ===== 時間軸 ===== */
+const $ = id => document.getElementById(id);
+const bars = $("bars");
+SLIDES.forEach(() => bars.insertAdjacentHTML("beforeend", "<div class='bar'><i></i></div>"));
+const fills = [...bars.querySelectorAll("i")];
+const clamp = (x,a=0,b=1) => Math.min(b, Math.max(a, x));
+const easeOutBack = x => { const c1=1.9, c3=c1+1; return 1 + c3*Math.pow(x-1,3) + c1*Math.pow(x-1,2); };
+const easeOut = x => 1 - Math.pow(1-x, 3);
+let current = -1;
+
+function setSlide(i) {
+  const s = SLIDES[i];
+  const st = $("stage").style;
+  st.background = s.bg;
+  st.setProperty("--fg", s.fg);
+  st.setProperty("--bg", s.bg.replace("#","").match(/../g).map(h=>parseInt(h,16)).join(","));
+  st.setProperty("--shape", s.dark ? "#ffffff" : "#ffffff");
+  $("shape").innerHTML = SHAPES[s.shape];
+  $("label").textContent = s.label;
+  $("big").style.fontSize = s.size + "px";
+  $("sub").innerHTML = s.sub;
+  $("btn").textContent = s.btn;
+  $("btn").style.color = s.dark ? "#fff" : s.bg;
+  $("btn").style.background = s.dark ? "rgb(" + s.fg + ")" : "#fff";
+  current = i;
+}
+
+function render(t) {
+  t = clamp(t, 0, SLIDES.length*SLIDE_SEC - 0.001);
+  const i = Math.floor(t / SLIDE_SEC), lt = t - i*SLIDE_SEC;
+  if (i !== current) setSlide(i);
+  const s = SLIDES[i];
+
+  fills.forEach((f, k) => f.style.width = (k < i ? 100 : k === i ? (lt/SLIDE_SEC*100) : 0) + "%");
+
+  const rise = (el, at, dur=0.45, dist=40) => {
+    const p = easeOut(clamp((lt-at)/dur));
+    el.style.opacity = p; el.style.transform = "translateY(" + ((1-p)*dist) + "px)";
+  };
+  rise($("label"), 0.05);
+
+  // 大數字：彈出 + 數字滾動
+  const bp = clamp((lt-0.18)/0.55);
+  const big = $("big");
+  big.style.opacity = clamp(bp*3);
+  big.style.transform = "scale(" + (0.4 + 0.6*easeOutBack(bp)) + ")";
+  if (s.count) {
+    const v = Math.round(s.count * easeOut(clamp((lt-0.18)/1.1)));
+    big.textContent = (s.count >= 1000 ? v.toLocaleString("en-US") : v) + (s.unit || "");
+  } else big.textContent = s.big;
+
+  rise($("sub"), 0.85);
+  const bt = clamp((lt-1.25)/0.5);
+  $("btnwrap").style.opacity = clamp(bt*3);
+  $("btnwrap").style.transform = "scale(" + (0.6 + 0.4*easeOutBack(bt)) + ")";
+  // 按鈕輕微呼吸
+  if (bt >= 1) $("btnwrap").style.transform = "scale(" + (1 + 0.025*Math.sin((lt-1.75)*6)) + ")";
+
+  // 發光圖形：進場 + 旋轉 + 呼吸
+  const sp = clamp((lt-0.0)/0.7), sh = $("shape");
+  const pulse = 1 + 0.05*Math.sin(t*4.2);
+  const glow = 0.75 + 0.25*Math.sin(t*4.2);
+  const rot = (s.shape === "heart" || s.shape === "crescent") ? Math.sin(t*2)*8 : t*28 + i*20;
+  sh.style.opacity = sp;
+  sh.style.transform = "scale(" + (easeOutBack(sp)*pulse) + ") rotate(" + rot + "deg)";
+  sh.style.filter = "drop-shadow(0 0 " + (22*glow) + "px #fff) drop-shadow(0 0 " + (70*glow) + "px rgba(255,255,255,.95)) drop-shadow(0 0 " + (150*glow) + "px rgba(255,255,255,.7))";
+
+  // 結尾前 0.2 秒整體淡出，讓換頁有節奏
+  const out = 1 - clamp((lt - (SLIDE_SEC-0.18))/0.18) * 0.0;
+  $("stage").style.opacity = out;
+  document.title = "t=" + t.toFixed(2);
+}
+window.render = render;
+window.TOTAL = SLIDES.length * SLIDE_SEC;
+render(1.6);
+</script>
+</body>
+</html>
