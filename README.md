@@ -27,6 +27,7 @@ pixel-brand-video/
 ├── SKILL.md                          # The full workflow for Claude
 ├── assets/
 │   ├── template/index.html           # 30-second 16:9 template (search "EDIT:" to change text and colors)
+│   ├── template/fonts/               # Press Start 2P pixel font (SIL OFL 1.1)
 │   ├── placeholders/                 # Placeholder logo, mascot, and pixelated logo steps
 │   └── audio-pipeline/build_mix.py   # SFX cue sheet + mixing script, generates the FFmpeg command
 ├── scripts/
@@ -40,7 +41,7 @@ pixel-brand-video/
 
 - [Claude Code](https://claude.com/claude-code)
 - Node.js 22 or later
-- [FFmpeg](https://ffmpeg.org)
+- [FFmpeg](https://ffmpeg.org) 6 or later (tested with 6.1, 7.1, 8.0 and 9.1)
 - Python 3, plus two packages:
 
 ```bash
@@ -79,6 +80,7 @@ Tell Claude what you want. For example:
 ## Licensing (important)
 
 - **Code, template, and placeholder images in this repository: [MIT License](LICENSE).**
+- **Pixel font: Press Start 2P, under the [SIL Open Font License 1.1](pixel-brand-video/assets/template/fonts/PressStart2P-OFL.txt).** It is free for commercial use; keep the license file next to the font if you redistribute it.
 - **This repository contains no music or sound-effect files.** You download them yourself from Mixkit with `scripts/fetch_mixkit.py`, and they stay under the [Mixkit license](https://mixkit.co/license/):
   - Free for commercial use, no attribution required.
   - BGM cannot be used for TV, radio, or games, and cannot be registered with Content ID.
@@ -91,6 +93,16 @@ Tell Claude what you want. For example:
 
 - The template is 16:9 and 30 seconds. For 9:16 or another length, the layout and timeline need to be adjusted (Claude can do that for you).
 - Claude cannot listen to the finished video. Audio QA relies on loudness, peak level, spectrum, and alignment with the picture. Listen with headphones before you publish.
+
+## Development
+
+The design, product and security principles are in [`docs/`](docs). After changing a script or the template, run `/verify` in Claude Code, or run the checks directly:
+
+```bash
+python3 .claude/skills/verify/scripts/smoke.py
+```
+
+It runs the real pipeline on synthetic audio and never contacts Mixkit.
 
 ---
 

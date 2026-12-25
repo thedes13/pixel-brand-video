@@ -27,6 +27,7 @@ pixel-brand-video/
 ├── SKILL.md                          # 給 Claude 的完整流程
 ├── assets/
 │   ├── template/index.html           # 30 秒 16:9 範本（搜尋「EDIT:」改字改色）
+│   ├── template/fonts/               # Press Start 2P 像素字型（SIL OFL 1.1）
 │   ├── placeholders/                 # 佔位用 Logo、吉祥物、像素化 Logo
 │   └── audio-pipeline/build_mix.py   # 音效 cue sheet + 混音腳本，產生 FFmpeg 指令
 ├── scripts/
@@ -40,7 +41,7 @@ pixel-brand-video/
 
 - [Claude Code](https://claude.com/claude-code)
 - Node.js 22 以上
-- [FFmpeg](https://ffmpeg.org)
+- [FFmpeg](https://ffmpeg.org) 6 以上（6.1、7.1、8.0、9.1 測過）
 - Python 3，加上兩個套件：
 
 ```bash
@@ -79,6 +80,7 @@ cp -r pixel-brand-video/pixel-brand-video ~/.claude/skills/
 ## 授權（重要）
 
 - **本 repo 的程式碼、範本與佔位圖：[MIT License](LICENSE)。**
+- **像素字型 Press Start 2P：[SIL Open Font License 1.1](pixel-brand-video/assets/template/fonts/PressStart2P-OFL.txt)。** 商業可用；要轉散布字型檔時，授權檔要一起附上。
 - **repo 不含任何音樂或音效檔。** 音樂與音效由你自己用 `scripts/fetch_mixkit.py` 從 Mixkit 下載，仍受 [Mixkit 授權](https://mixkit.co/license/)約束：
   - 商業可用，不需署名。
   - BGM 不可用於電視、廣播、遊戲，也不可登記 Content ID。
@@ -91,6 +93,16 @@ cp -r pixel-brand-video/pixel-brand-video ~/.claude/skills/
 
 - 範本是 16:9、30 秒。要做 9:16 或其他長度，需要調整版面與時間軸（Claude 可以幫你改）。
 - Claude 沒辦法「聽」成品，混音品質是靠響度、峰值、頻譜與畫面對位來檢查。發布前請自己戴耳機聽一遍。
+
+## 開發
+
+產品、設計與安全原則放在 [`docs/`](docs)。改到腳本或範本後，在 Claude Code 執行 `/verify`，或直接跑檢查：
+
+```bash
+python3 .claude/skills/verify/scripts/smoke.py
+```
+
+它用合成音檔把整條流程實際跑一遍，不會連到 Mixkit。
 
 ---
 
