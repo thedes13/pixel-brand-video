@@ -9,8 +9,10 @@ src = sys.argv[1] if len(sys.argv) > 1 else "logo.png"
 out_dir = os.path.dirname(os.path.abspath(src))
 im = Image.open(src).convert("RGBA")
 W, H = im.size
-for name, block in [("logo_px1", 28), ("logo_px2", 16), ("logo_px3", 8)]:
-    s = im.resize((max(W // block, 1), max(H // block, 1)), Image.BILINEAR)
+scale = max(W / 1200, H / 280)                      # 方塊大小以範本的 Logo 框（約 1200×280）為準，來源圖大小不影響像素感
+for name, base in [("logo_px1", 28), ("logo_px2", 16), ("logo_px3", 8)]:
+    block = max(base * scale, 1)
+    s = im.resize((max(int(W / block), 1), max(int(H / block), 1)), Image.BILINEAR)
     px = s.load()
     for y in range(s.size[1]):                      # 透明邊緣改成硬邊，才像像素圖
         for x in range(s.size[0]):

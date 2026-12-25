@@ -3,9 +3,9 @@
   1. python scripts/fetch_mixkit.py get-music <ID> ; python scripts/fetch_mixkit.py get-sfx <ID...>
   2. 修改下面「設定」與「CUE SHEET」（秒數 = 影片時間；對照 index.html 最下方的時間軸）
   3. python audio/build_mix.py && bash ffmpeg_mix.sh      -> output_esdesign_sound.mp4 / mix_audio.wav
-需求：ffmpeg。音效 ID 都是 Mixkit 免費音效（授權見 references/licensing.md）。
+需求：ffmpeg 6 以上（含 ffprobe）。音效 ID 都是 Mixkit 免費音效（授權見 references/licensing.md）。
 """
-import math, os
+import os, shlex
 
 AUDIO = os.path.dirname(os.path.abspath(__file__))       # .../audio
 ROOT = os.path.dirname(AUDIO)                            # 專案根目錄
@@ -37,7 +37,8 @@ def sfx(i):
 events = []
 def ev(f, t, g=-12, pk=0.0, ss=0.0, d=None, st=0.0, fi=0.005, fo=0.05, pan=0.0, rev=False, echo=False):
     """f=音效ID  t=該音效「峰值」要落在的影片秒數  g=增益dB  pk=峰值在檔案內的秒數  ss/d=裁切起點/長度
-    st=升降半音  fi/fo=淡入/淡出秒  pan=-1..1  rev=倒轉  echo=加短回音"""
+    st=升降半音  fi/fo=淡入/淡出秒  pan=-1..1  rev=倒轉  echo=加短回音
+    d 不填時取 1 秒（峰值較晚的話，取到峰值後 0.5 秒）；rev=True 時 pk 以倒轉、裁切後的時間計算"""
     events.append(dict(f=f, t=t, g=g, pk=pk, ss=ss, d=d, st=st, fi=fi, fo=fo, pan=pan, rev=rev, echo=echo))
 
 def syn(expr, dur, t, g=-18, st=0.0, fo=0.05, pan=0.0):
@@ -111,6 +112,7 @@ for i, idx in sorted(SFX.items(), key=lambda kv: kv[1]):
 
 lines = []
 labels = []
+warnings = []
 for n, e in enumerate(events):
     lab = "e%d" % n
     delay_t = e["t"]
@@ -123,6 +125,7 @@ for n, e in enumerate(events):
         start = delay_t
     else:
         src = "[%d:a]" % SFX[e["f"]]
+        lead = e["pk"] if e["rev"] else max(e["pk"] - e["ss"], 0)   # 峰值距離裁切後開頭幾秒
         parts = []
         trim = "atrim=start=%.3f" % e["ss"]
         if e["d"]:
@@ -135,7 +138,7 @@ for n, e in enumerate(events):
         if e["st"]:
             r = 2 ** (e["st"] / 12.0)
             parts.append("asetrate=%d,aresample=48000" % round(48000 * r))
-        dur = e["d"] or 1.0
+        dur = e["d"] or max(1.0, lead + 0.5)
         if e["st"]:
             dur = dur / (2 ** (e["st"] / 12.0))
         parts.append("afade=t=in:d=%.3f" % e["fi"])
@@ -144,7 +147,13 @@ for n, e in enumerate(events):
             parts.append("aecho=0.8:0.6:90|180:0.35|0.2")
         parts.append("volume=%gdB" % e["g"])
         chain = src + ",".join(parts)
-        start = delay_t - e["pk"] / (2 ** (e["st"] / 12.0))
+        start = delay_t - lead / (2 ** (e["st"] / 12.0))
+        if start < -0.0005:
+            warnings.append("音效 %s（t=%g）：峰值前的聲音放不進影片開頭，會晚 %.2f 秒；把 ss 調大或 t 往後" % (e["f"], delay_t, -start))
+        if e["d"] and lead >= e["d"]:
+            warnings.append("音效 %s（t=%g）：d=%g 在峰值之前就切掉了，聽不到重點" % (e["f"], delay_t, e["d"]))
+    if delay_t >= DUR:
+        warnings.append("%s（t=%g）：超出影片長度 DUR=%g，不會出現在成品" % ("音效 %s" % e["f"] if "f" in e else "合成音", delay_t, DUR))
     if e["pan"]:
         p = e["pan"]
         l, r = (1.0 - max(p, 0) * 0.8), (1.0 + min(p, 0) * 0.8)
@@ -178,12 +187,22 @@ with open(os.path.join(AUDIO, "mix_filter.txt"), "w", encoding="utf-8") as f:
 sh = r"""#!/usr/bin/env bash
 # pixel-brand-video - audio mix + final MP4 (run from the project root)
 set -euo pipefail
-VIDEO="%(video)s"
-OUT="%(out)s"
+VIDEO=%(video)s
+OUT=%(out)s
+DUR=%(dur)g
 INPUTS=(%(inputs)s)
 
+# 0) the picture must be as long as DUR, otherwise -shortest silently drops the rest of it
+VDUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$VIDEO")
+if ! awk -v a="$VDUR" -v b="$DUR" 'BEGIN { d = a - b; exit !(d < 0.1 && d > -0.1) }'; then
+  echo "error: $VIDEO is ${VDUR}s but DUR in audio/build_mix.py is ${DUR}s - fix DUR (and the cue sheet), then rebuild" >&2
+  exit 1
+fi
+# FFmpeg 9 removed -filter_complex_script; the replacement (-/filter_complex) does not exist in FFmpeg 6
+if ffmpeg -hide_banner -h long 2>/dev/null | grep -c -- "-filter_complex_script" >/dev/null; then FC=-filter_complex_script; else FC=-/filter_complex; fi
+
 # 1) build premaster (float WAV) from mix_filter.txt (BGM edit + %(n)d timed cues + sidechain ducking)
-ffmpeg -y -v error "${INPUTS[@]}" -filter_complex_script audio/mix_filter.txt -map "[mix]" -ar 48000 -c:a pcm_f32le audio/premaster.wav
+ffmpeg -y -v error "${INPUTS[@]}" "$FC" audio/mix_filter.txt -map "[mix]" -ar 48000 -c:a pcm_f32le audio/premaster.wav
 
 # 2) two-pass loudness normalisation (I=-15 LUFS, TP=-1.5 dBTP) + safety limiter
 STATS=$(ffmpeg -hide_banner -nostats -i audio/premaster.wav -af loudnorm=I=-15:TP=-1.5:LRA=9:print_format=json -f null - 2>&1 | sed -n '/^{/,/^}/p')
@@ -191,9 +210,11 @@ g() { echo "$STATS" | grep "\"$1\"" | sed -E 's/.*: "([^"]+)".*/\1/'; }
 ffmpeg -y -v error -i audio/premaster.wav -af "loudnorm=I=-15:TP=-1.5:LRA=9:measured_I=$(g input_i):measured_TP=$(g input_tp):measured_LRA=$(g input_lra):measured_thresh=$(g input_thresh):offset=$(g target_offset):linear=true,alimiter=limit=0.89:level=false,aresample=48000" -c:a pcm_s16le mix_audio.wav
 
 # 3) mux with the original picture (re-encode H.264 CRF 22, AAC 160k, faststart)
-ffmpeg -y -v error -i "$VIDEO" -i mix_audio.wav -map 0:v:0 -map 1:a:0 -c:v libx264 -preset slow -crf 22 -pix_fmt yuv420p -r 30 -c:a aac -b:a 160k -ar 48000 -movflags +faststart -shortest "$OUT"
+ffmpeg -y -v error -i "$VIDEO" -i mix_audio.wav -map 0:v:0 -map 1:a:0 -c:v libx264 -preset slow -crf 22 -pix_fmt yuv420p -c:a aac -b:a 160k -ar 48000 -movflags +faststart -shortest "$OUT"
 echo "done -> $OUT"
-""" % dict(out=OUT, video=VIDEO, inputs=" ".join('"%s"' % x if x.startswith("audio") else x for x in inputs), n=len(events))
+""" % dict(out=shlex.quote(OUT), video=shlex.quote(VIDEO), dur=DUR, inputs=" ".join(shlex.quote(x) for x in inputs), n=len(events))
 with open(os.path.join(ROOT, "ffmpeg_mix.sh"), "w", encoding="utf-8", newline="\n") as f:
     f.write(sh)
 print("events:", len(events), "inputs:", len(inputs) // 2)
+for w in warnings:
+    print("warning:", w)

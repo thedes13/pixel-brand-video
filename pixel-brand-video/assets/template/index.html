@@ -4,6 +4,7 @@
   結構：HUD → 場景 A（舊→新）→ 場景 B（核心＋模組）→ 場景 C（成本對比）→ 結尾（Logo＋標語）
   改法：搜尋 "EDIT:" 註解，改文字、色票、圖檔即可。時間軸在檔案最下方。
   圖檔：logo.png、mascot.png、logo_px1~3.png（用 scripts/pixelate_logo.py 產生）放在專案根目錄
+  字型：fonts/ 資料夾要跟著複製到專案根目錄（Press Start 2P，SIL OFL 1.1，只含英數與基本符號）
 -->
 <html lang="zh-Hant">
   <head>
@@ -11,6 +12,7 @@
     <meta name="viewport" content="width=1920, height=1080" />
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
     <style>
+      @font-face { font-family: "Press Start 2P"; src: url("fonts/PressStart2P-latin.woff2") format("woff2"); font-weight: 400; font-style: normal; }
       :root {
         /* EDIT: 品牌色票（六色即可，改這裡整支影片換色） */
         --bg: #eef4fb;
@@ -23,7 +25,7 @@
         --gray: #5f6b78;
         --paper: #fbfdff;
         --zh: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-        --px: "Press Start 2P", "Silkscreen", monospace;
+        --px: "Press Start 2P", monospace;
       }
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); font-family: var(--zh); color: var(--ink); }
@@ -64,7 +66,7 @@
       #mascot-pos { position: absolute; left: 1470px; top: 560px; width: 323px; height: 440px; z-index: 25; }
       #mascot-bob, #mascot-tap { position: absolute; inset: 0; }
       #mascot-tap { transform-origin: 50% 100%; }
-      #mascot-img { width: 323px; height: 440px; display: block; image-rendering: pixelated; }
+      #mascot-img { width: 323px; height: 440px; display: block; object-fit: contain; object-position: center bottom; image-rendering: pixelated; }
       #mascot-shadow { position: absolute; left: 60px; bottom: -14px; width: 200px; height: 22px; background: rgba(20,33,61,0.18); z-index: -1; }
       #spark { position: absolute; left: 43px; top: 187px; width: 0; height: 0; }
       .sp { position: absolute; width: 16px; height: 16px; left: -8px; top: -8px; background: var(--gold); opacity: 0; }
@@ -141,7 +143,7 @@
 
       /* ================= 結尾 ================= */
       #end-logo { position: absolute; left: 150px; top: 250px; width: 1060px; height: 248px; }
-      #end-logo img { position: absolute; inset: 0; width: 1060px; height: 248px; }
+      #end-logo img { position: absolute; inset: 0; width: 1060px; height: 248px; object-fit: contain; object-position: left center; }
       #end-logo img + img { opacity: 0; image-rendering: pixelated; }
       #end-rule { position: absolute; left: 160px; top: 530px; width: 1040px; height: 8px; background: var(--ink); transform-origin: left center; }
       #end-text { position: absolute; left: 160px; top: 560px; display: flex; flex-direction: column; gap: 26px; }
@@ -170,7 +172,7 @@
           <div class="win-body">
             <div id="a-old">
               <div class="old-title">歡迎光臨本公司網站</div>
-              <div class="old-marquee"><span id="a-mq">★ 最新消息：本網站建置中，敬請期待 ★ 建議使用 IE 6.0 瀏覽 ★</span></div>
+              <div class="old-marquee"><span id="a-mq" data-layout-allow-overlap>★ 最新消息：本網站建置中，敬請期待 ★ 建議使用 IE 6.0 瀏覽 ★</span></div>
               <div class="old-row">
                 <div class="old-links"><span>公司簡介</span><span>產品介紹</span><span>最新消息</span><span>聯絡我們</span></div>
                 <div class="old-main">

@@ -8,9 +8,13 @@ import numpy as np
 
 def load(path, lowpass=None):
     af = ["-af", "lowpass=f=%d" % lowpass] if lowpass else []
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path] + af + ["-ac", "1", "-ar", "11025", "-f", "f32le", "-"], capture_output=True).stdout
-    return np.frombuffer(raw, dtype=np.float32)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path] + af + ["-ac", "1", "-ar", "11025", "-f", "f32le", "-"], capture_output=True)
+    if raw.returncode or not raw.stdout:
+        sys.exit("ffmpeg 讀不到 %s：%s" % (path, raw.stderr.decode("utf-8", "ignore").strip() or "沒有音訊內容"))
+    return np.frombuffer(raw.stdout, dtype=np.float32)
 
+if len(sys.argv) < 2:
+    sys.exit(__doc__)
 path = sys.argv[1]
 fs = 11025
 x_low = load(path, 140)          # 低頻 = kick，拿來抓拍點
